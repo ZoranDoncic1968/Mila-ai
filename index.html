@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mila - Moj mali sagovornik</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌟 Drugarica Mila 🌟</h1>
+            <button id="settings-btn" title="Podešavanja za roditelje">⚙️</button>
+        </header>
+
+        <div id="settings-panel" class="hidden">
+            <label for="api-key">Unesite OpenAI API ključ:</label>
+            <input type="password" id="api-key" placeholder="sk-...">
+            <button id="save-key-btn">Sačuvaj ključ</button>
+            <p class="info">Ključ se čuva samo na ovom telefonu.</p>
+        </div>
+
+        <div class="mila-box">
+            <div id="mila-avatar" class="avatar">👧</div>
+            <div id="status-text" class="status">Zdravo! Pritisni mikrofon i pričaj sa mnom!</div>
+        </div>
+
+        <div id="chat-box" class="chat-box">
+            <div class="message mila-msg">Zdravo drugarice! Ja sam Mila. Šta danas radimo? 😊</div>
+        </div>
+
+        <div class="controls">
+            <button id="mic-btn" class="mic-btn">🎤 Pričaj sa Milom</button>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
