@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drugarica Mila</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌟 Drugarica Mila 🌟</h1>
+            <button id="settings-btn" type="button">⚙️</button>
+        </header>
+
+        <div id="settings-panel">
+            <label for="api-key">Unesite OpenAI API ključ:</label>
+            <input type="password" id="api-key" placeholder="sk-...">
+            <button id="save-key-btn" type="button">Sačuvaj ključ</button>
+            <p class="info">Ključ se čuva samo na ovom telefonu.</p>
+        </div>
+
+        <div class="mila-box">
+            <div id="mila-avatar" class="avatar">👧</div>
+            <div id="status-text" class="status">Zdravo! Pritisni mikrofon i pričaj sa mnom!</div>
+        </div>
+
+        <div id="chat-box" class="chat-box">
+            <div class="message mila-msg">Zdravo drugarice! Ja sam Mila. Šta danas radimo? 😊</div>
+        </div>
+
+        <div class="controls">
+            <button id="mic-btn" type="button" class="mic-btn">🎤 Pričaj sa Milom</button>
+        </div>
+    </div>
+
+    <script>
+        const statusText = document.getElementById('status-text');
+        const chatBox = document.getElementById('chat-box');
+        const avatar = document.getElementById('mila-avatar');
+        const micBtn = document.getElementById('mic-btn');
+        const settingsBtn = document.getElementById('settings-btn');
+        const settingsPanel = document.getElementById('settings-panel');
+        const apiKeyInput = document.getElementById('api-key');
+        const saveKeyBtn = document.getElementById('save-key-btn');
+
+        let apiKey = localStorage.getItem('mila_openai_key') || '';
+        if (apiKey) {
+            apiKeyInput.value = apiKey;
+            settingsPanel.classList.add('hidden');
+        }
+
+        settingsBtn.addEventListener('click', function() {
+            settingsPanel.classList.toggle('hidden');
+        });
+
+        saveKeyBtn.addEventListener('click', function() {
+            apiKey = apiKeyInput.value.trim();
+            if (!apiKey) {
+                alert('Unesite OpenAI API ključ koji počinje sa sk-...');
+                return;
+            }
+            localStorage.setItem('mila_openai_key', apiKey);
+            settingsPanel.classList.add('hidden');
+            alert('Ključ je sačuvan! Sada pritisnite mikrofon.');
+        });
+
+        const systemPrompt = "Ti si Mila, vesela i strpljiva drugarica maloj devojčici koja uči da priča i sastavlja rečenice na srpskom jeziku (ekavica). Pričaj kratkim, jasnim i toplim rečenicama. Nikada ne kritikuj dete. Ako devojčica kaže samo jednu reč (npr. Voda, Jabuka), pohvali je i proširi reč u kratku rečenicu od 3-4 reči, pa je pozovi da ponovi za tobom (npr. Bravo! Hajde reci sa mnom: Ja pijem hladnu vodu!). Odgovori moraju biti kratki (najviše 2-3 rečenice).";
+
+        let conversationHistory = [{ role: "system", content: systemPrompt }];
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'sr-RS';
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                avatar.classList.add('listening');
+                micBtn.classList.add('active');
+                micBtn.textContent = '👂 Slušam te...';
+                statusText.textContent = 'Pričaj, Mila te pažljivo sluša...';
+            };
+
+            recognition.onresult = async function(event) {
+                const userSpeech = event.results.item(0).item(0).transcript;
+                addMessage(userSpeech, 'user-msg');
+                await askMila(userSpeech);
+            };
+
+            recognition.onerror = function(e) {
+                statusText.textContent = 'Greška mikrofona: ' + e.error;
+                resetMicUI();
+            };
+
+            recognition.onend = function() {
+                resetMicUI();
+            };
+        }
+
+        micBtn.addEventListener('click', function() {
+            if (!apiKey) {
+                alert('Prvo unesite OpenAI API ključ u polje iznad i kliknite Sačuvaj ključ!');
+                settingsPanel.classList.remove('hidden');
+                return;
+            }
+            if (!recognition) {
+                alert('Otvorite sajt u Google Chrome pregledaču da bi mikrofon radio.');
+                return;
+            }
+            window.speechSynthesis.cancel();
+            try {
+                recognition.start();
+            } catch (err) {
+                statusText.textContent = 'Mikrofon je aktivan, pričajte...';
+            }
+        });
+
+        function resetMicUI() {
+            avatar.classList.remove('listening');
+            micBtn.classList.remove('active');
+            micBtn.textContent = '🎤 Pričaj sa Milom';
+        }
+
+        function addMessage(text, className) {
+            const div = document.createElement('div');
+            div.className = 'message ' + className;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function askMila(text) {
+            statusText.textContent = 'Mila razmišlja... 🤔';
+            conversationHistory.push({ role: "user", content: text });
+
+            try {
+                const response = await fetch('https://openai.com', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + apiKey
+                    },
+                    body: JSON.stringify({
+                        model: 'gpt-4o-mini',
+                        messages: conversationHistory,
+                        temperature: 0.7,
+                        max_tokens: 150
+                    })
+                });
+
+                const data = await response.json();
+                if (data.error) throw new Error(data.error.message);
+
+                const milaReply = data.choices.at(0).message.content;
+                conversationHistory.push({ role: "assistant", content: milaReply });
+                
+                addMessage(milaReply, 'mila-msg');
+                speakMila(milaReply);
+            } catch (error) {
+                statusText.textContent = 'Greška AI: ' + error.message;
+            }
+        }
+
+        function speakMila(text) {
+            const cleanText = text.replace(/[\u{1F600}-\u{1F6FF}|\u{2600}-\u{26FF}|\u{2700}-\u{27BF}|\u{1F300}-\u{1F5FF}|\u{1F900}-\u{1F9FF}]/gu, '');
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'sr-RS';
+            utterance.pitch = 1.2;
+            utterance.rate = 0.92;
+
+            utterance.onstart = function() {
+                avatar.classList.add('speaking');
+                statusText.textContent = 'Mila priča... 🗣️';
+            };
+            utterance.onend = function() {
+                avatar.classList.remove('speaking');
+                statusText.textContent = 'Tvoj red! Pritisni mikrofon 😊';
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>
