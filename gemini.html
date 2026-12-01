@@ -67,7 +67,7 @@
 
         saveKeyBtn.addEventListener('click', function() {
             apiKey = apiKeyInput.value.replace(/\s+/g, '');
-            if (!apiKey || !apiKey.startsWith('AIza')) {
+            if (!apiKey )    {
                 alert('Ključ mora da počinje sa AIza... Kliknite Obriši pa nalepite samo Gemini ključ.');
                 return;
             }
