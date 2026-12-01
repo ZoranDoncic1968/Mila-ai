@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drugarica Mila</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌟 Drugarica Mila 🌟</h1>
+        </header>
+
+        <div class="mila-box">
+            <div id="mila-avatar" class="avatar">👧</div>
+            <div id="status-text" class="status">Zdravo! Napiši reč ili pritisni mikrofon!</div>
+        </div>
+
+        <div id="chat-box" class="chat-box">
+            <div class="message mila-msg">Zdravo drugarice! Ja sam Mila. Šta danas radimo? 😊</div>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="text-input" placeholder="Napiši reč ovde (npr. Jabuka)..." style="flex:1; padding:10px; border-radius:10px; border:2px solid #ddd; font-size:16px;">
+            <button id="send-text-btn" type="button" style="background:#2ed573; color:white; border:none; padding:10px 16px; border-radius:10px; font-weight:bold; font-size:16px;">Pošalji</button>
+        </div>
+
+        <div class="controls">
+            <button id="mic-btn" type="button" class="mic-btn">🎤 Pričaj sa Milom</button>
+        </div>
+    </div>
+
+    <script>
+        const statusText = document.getElementById('status-text');
+        const chatBox = document.getElementById('chat-box');
+        const avatar = document.getElementById('mila-avatar');
+        const micBtn = document.getElementById('mic-btn');
+        const textInput = document.getElementById('text-input');
+        const sendTextBtn = document.getElementById('send-text-btn');
+
+        const systemPrompt = "Ti si Mila, vesela i strpljiva drugarica maloj devojčici koja uči da priča i sastavlja rečenice na srpskom jeziku (ekavica). Pričaj kratkim, jasnim i toplim rečenicama. Nikada ne kritikuj dete. Ako devojčica kaže samo jednu reč (npr. Voda, Jabuka), pohvali je i proširi reč u kratku rečenicu od 3-4 reči, pa je pozovi da ponovi za tobom (npr. Bravo! Hajde reci sa mnom: Ja pijem hladnu vodu!). Odgovori moraju biti kratki (najviše 2-3 rečenice).";
+
+        let historyText = "";
+        let isListening = false;
+
+        sendTextBtn.addEventListener('click', async function() {
+            const val = textInput.value.trim();
+            if (!val) return;
+            textInput.value = '';
+            addMessage(val, 'user-msg');
+            await askMila(val);
+        });
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'hr-HR';
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                isListening = true;
+                avatar.classList.add('listening');
+                micBtn.classList.add('active');
+                micBtn.textContent = '👂 Slušam te...';
+                statusText.textContent = 'Pričaj jasno u mikrofon...';
+            };
+
+            recognition.onresult = async function(event) {
+                const userSpeech = event.results.at(0).at(0).transcript;
+                addMessage(userSpeech, 'user-msg');
+                await askMila(userSpeech);
+            };
+
+            recognition.onerror = function(e) {
+                statusText.textContent = 'Greška mikrofona: ' + e.error;
+                resetMicUI();
+            };
+
+            recognition.onend = function() {
+                resetMicUI();
+            };
+        }
+
+        micBtn.addEventListener('click', function() {
+            if (!recognition) {
+                alert('Koristite polje za kucanje iznad ili mikrofon na tastaturi.');
+                return;
+            }
+            if (isListening) {
+                recognition.stop();
+                resetMicUI();
+                return;
+            }
+            window.speechSynthesis.cancel();
+            try {
+                recognition.start();
+            } catch (err) {
+                recognition.stop();
+                resetMicUI();
+            }
+        });
+
+        function resetMicUI() {
+            isListening = false;
+            avatar.classList.remove('listening');
+            micBtn.classList.remove('active');
+            micBtn.textContent = '🎤 Pričaj sa Milom';
+        }
+
+        function addMessage(text, className) {
+            const div = document.createElement('div');
+            div.className = 'message ' + className;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function askMila(text) {
+            statusText.textContent = 'Mila razmišlja... 🤔';
+            historyText += "\nDete: " + text + "\nMila:";
+            const fullPrompt = systemPrompt + "\n\nRazgovor:" + historyText;
+
+            try {
+                const url = 'https://pollinations.ai' + encodeURIComponent(fullPrompt) + '?model=openai&seed=' + Math.floor(Math.random() * 10000);
+                const response = await fetch(url);
+                if (!response.ok) throw new Error('Server status ' + response.status);
+
+                const milaReply = (await response.text()).trim();
+                historyText += " " + milaReply;
+
+                addMessage(milaReply, 'mila-msg');
+                speakMila(milaReply);
+            } catch (error) {
+                statusText.textContent = 'Greška: ' + error.message;
+            }
+        }
+
+        function speakMila(text) {
+            const cleanText = text.replace(/[\u{1F600}-\u{1F6FF}|\u{2600}-\u{26FF}|\u{2700}-\u{27BF}|\u{1F300}-\u{1F5FF}|\u{1F900}-\u{1F9FF}]/gu, '');
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'hr-HR';
+            utterance.pitch = 1.2;
+            utterance.rate = 0.92;
+
+            utterance.onstart = function() {
+                avatar.classList.add('speaking');
+                statusText.textContent = 'Mila priča... 🗣️';
+            };
+            utterance.onend = function() {
+                avatar.classList.remove('speaking');
+                statusText.textContent = 'Tvoj red! Napiši ili pričaj 😊';
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>
