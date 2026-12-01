@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drugarica Mila</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌟 Drugarica Mila 🌟</h1>
+        </header>
+
+        <div class="mila-box">
+            <div id="mila-avatar" class="avatar">👧</div>
+            <div id="status-text" class="status">Zdravo! Pritisni mikrofon ili napiši reč!</div>
+        </div>
+
+        <div id="chat-box" class="chat-box">
+            <div class="message mila-msg">Zdravo drugarice! Ja sam Mila. Reci mi neku reč, pa ćemo zajedno da napravimo rečenicu! 😊</div>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-bottom:10px;">
+            <input type="text" id="text-input" placeholder="Napiši reč ovde (npr. Jabuka)..." style="flex:1; padding:10px; border-radius:10px; border:2px solid #ddd; font-size:16px;">
+            <button id="send-text-btn" type="button" style="background:#2ed573; color:white; border:none; padding:10px 16px; border-radius:10px; font-weight:bold; font-size:16px;">Pošalji</button>
+        </div>
+
+        <div class="controls">
+            <button id="mic-btn" type="button" class="mic-btn">🎤 Pričaj sa Milom</button>
+        </div>
+    </div>
+
+    <script>
+        const statusText = document.getElementById('status-text');
+        const chatBox = document.getElementById('chat-box');
+        const avatar = document.getElementById('mila-avatar');
+        const micBtn = document.getElementById('mic-btn');
+        const textInput = document.getElementById('text-input');
+        const sendTextBtn = document.getElementById('send-text-btn');
+
+        const recnik = {
+            "jabuka": "Bravo! Hajde reci sa mnom: Ja jedem slatku crvenu jabuku!",
+            "voda": "Odlično! Hajde reci sa mnom: Ja pijem hladnu vodu iz čaše!",
+            "lopta": "Super! Hajde reci sa mnom: Ja šutiram šarenu loptu!",
+            "mama": "Divno! Hajde reci sa mnom: Moja mama mene najviše voli!",
+            "tata": "Bravo! Hajde reci sa mnom: Moj tata se igra sa mnom!",
+            "baba": "Super! Hajde reci sa mnom: Moja baka pravi ukusne kolače!",
+            "deda": "Odlično! Hajde reci sa mnom: Moj deka ide u šetnju!",
+            "maca": "Mjau! Hajde reci sa mnom: Mala maca pije toplo mleko!",
+            "kuca": "Av av! Hajde reci sa mnom: Vesela kuca maše repom!",
+            "auto": "Brm brm! Hajde reci sa mnom: Brzi auto vozi po putu!",
+            "hleb": "Bravo! Hajde reci sa mnom: Ja jedem mekani sveži hleb!",
+            "mleko": "Odlično! Hajde reci sa mnom: Ja pijem toplo belo mleko!",
+            "banana": "Njam njam! Hajde reci sa mnom: Ja volim žutu slatku bananu!",
+            "sunce": "Divno! Hajde reci sa mnom: Žuto sunce sija na nebu!",
+            "kapa": "Bravo! Hajde reci sa mnom: Ja stavljam toplu kapu na glavu!",
+            "cipele": "Super! Hajde reci sa mnom: Ja obuvam moje lepe cipele!",
+            "lutka": "Divno! Hajde reci sa mnom: Moja lepa lutka sada spava!",
+            "meda": "Bravo! Hajde reci sa mnom: Moj mekani meda sedi na krevetu!",
+            "ptica": "Ćiju ćiju! Hajde reci sa mnom: Mala ptica leti visoko!",
+            "riba": "Super! Hajde reci sa mnom: Zlatna ribica pliva u vodi!",
+            "cvet": "Prelepo! Hajde reci sa mnom: Šareni cvet miriše u bašti!",
+            "kuća": "Bravo! Hajde reci sa mnom: Naša kuća je topla i lepa!",
+            "krevet": "Odlično! Hajde reci sa mnom: Ja spavam u mom mekom krevetu!",
+            "sok": "Super! Hajde reci sa mnom: Ja pijem slatki sok od jabuke!",
+            "keks": "Njam! Hajde reci sa mnom: Ja grickam hrskavi slatki keks!",
+            "supa": "Bravo! Hajde reci sa mnom: Topla supa je mnogo zdrava!",
+            "zdravo": "Zdravo drugarice! Hajde reci sa mnom: Ja se zovem i volim da pričam!",
+            "hvala": "Bravo kako lepo kažeš hvala! Hajde reci: Hvala ti puno drugarice!",
+            "volim": "I ja tebe volim! Hajde reci sa mnom: Ja volim moju porodicu!"
+        };
+
+        const opstiOdgovori = [
+            "Bravo! Baš lepo si rekla: WORD! Hajde reci sa mnom: Ja vidim WORD!",
+            "Odlično! Sviđa mi se reč WORD! Hajde ponovi za mnom: Ovo je moje lepo WORD!",
+            "Super si to izgovorila! Hajde zajedno da kažemo: Ja volim WORD!"
+        ];
+
+        let isListening = false;
+
+        sendTextBtn.addEventListener('click', function() {
+            const val = textInput.value.trim();
+            if (!val) return;
+            textInput.value = '';
+            addMessage(val, 'user-msg');
+            odgovoriMila(val);
+        });
+
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition = null;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'sr-RS';
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                isListening = true;
+                avatar.classList.add('listening');
+                micBtn.classList.add('active');
+                micBtn.textContent = '👂 Slušam te...';
+                statusText.textContent = 'Pričaj, Mila te pažljivo sluša...';
+            };
+
+            recognition.onresult = function(event) {
+                const userSpeech = event.results.at(0).at(0).transcript;
+                addMessage(userSpeech, 'user-msg');
+                odgovoriMila(userSpeech);
+            };
+
+            recognition.onerror = function(e) {
+                statusText.textContent = 'Koristi mikrofon na tastaturi ili napiši reč iznad 😊';
+                resetMicUI();
+            };
+
+            recognition.onend = function() {
+                resetMicUI();
+            };
+        }
+
+        micBtn.addEventListener('click', function() {
+            if (!recognition) {
+                textInput.focus();
+                statusText.textContent = 'Dodirni mikrofon na tastaturi i reci reč 😊';
+                return;
+            }
+            if (isListening) {
+                recognition.stop();
+                resetMicUI();
+                return;
+            }
+            window.speechSynthesis.cancel();
+            try {
+                recognition.start();
+            } catch (err) {
+                recognition.stop();
+                resetMicUI();
+            }
+        });
+
+        function resetMicUI() {
+            isListening = false;
+            avatar.classList.remove('listening');
+            micBtn.classList.remove('active');
+            micBtn.textContent = '🎤 Pričaj sa Milom';
+        }
+
+        function addMessage(text, className) {
+            const div = document.createElement('div');
+            div.className = 'message ' + className;
+            div.textContent = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function odgovoriMila(unos) {
+            const cisto = unos.toLowerCase().replace(/[.!?,]/g, '').trim();
+            let odgovor = "";
+
+            for (const kljuc in recnik) {
+                if (cisto.includes(kljuc)) {
+                    odgovor = recnik[kljuc];
+                    break;
+                }
+            }
+
+            if (!odgovor) {
+                const sablon = opstiOdgovori[Math.floor(Math.random() * opstiOdgovori.length)];
+                odgovor = sablon.replace(/WORD/g, unos.trim());
+            }
+
+            addMessage(odgovor, 'mila-msg');
+            speakMila(odgovor);
+        }
+
+        function speakMila(text) {
+            window.speechSynthesis.cancel();
+            const cleanText = text.replace(/[\u{1F600}-\u{1F6FF}|\u{2600}-\u{26FF}|\u{2700}-\u{27BF}|\u{1F300}-\u{1F5FF}|\u{1F900}-\u{1F9FF}]/gu, '');
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.lang = 'sr-RS';
+            utterance.pitch = 1.2;
+            utterance.rate = 0.92;
+
+            utterance.onstart = function() {
+                avatar.classList.add('speaking');
+                statusText.textContent = 'Mila priča... 🗣️';
+            };
+            utterance.onend = function() {
+                avatar.classList.remove('speaking');
+                statusText.textContent = 'Tvoj red! Ponovi rečenicu ili reci novu reč 😊';
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>
