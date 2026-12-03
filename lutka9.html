@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Моја Другарица Мила</title>
+    <style>
+        body { font-family: sans-serif; background: linear-gradient(135deg, #ffe6f0 0%, #e6f2ff 100%); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; text-align: center; }
+        h1 { color: #d63384; font-size: 24px; margin-bottom: 10px; }
+        .lutka-okvir { width: 240px; height: 240px; border-radius: 50%; overflow: hidden; border: 6px solid #ff85a2; box-shadow: 0 8px 20px rgba(0,0,0,0.15); margin: 10px auto; background-color: #fff; }
+        .prica { animation: skakutanje 0.6s infinite alternate; border-color: #4cc9f0; }
+        @keyframes skakutanje { from { transform: scale(1); } to { transform: scale(1.05); } }
+        .lutka-okvir img { width: 100%; height: 100%; object-fit: cover; }
+        .tekst-boks { background: white; border-radius: 20px; padding: 15px; width: 90%; max-width: 400px; min-height: 80px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); margin: 15px 0; font-size: 18px; color: #333; }
+        .dete-tekst { font-size: 14px; color: #777; margin-bottom: 8px; font-style: italic; }
+        .dugme-mikrofon { background-color: #ff4d6d; color: white; border: none; border-radius: 50px; padding: 18px 35px; font-size: 20px; font-weight: bold; cursor: pointer; box-shadow: 0 6px 15px rgba(255, 77, 109, 0.4); }
+        .dugme-mikrofon.slusa { background-color: #2ec4b6; }
+        .podesavanja { margin-top: 25px; font-size: 12px; }
+        input { padding: 8px; border-radius: 8px; border: 1px solid #ccc; width: 220px; }
+        .dugme-zupcanik { position: fixed; bottom: 10px; right: 10px; background: none; border: none; font-size: 16px; opacity: 0.25; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🎀 Другарица Мила 🎀</h1>
+    <div class="lutka-okvir" id="lutkaOkvir">
+        <img src="20261203_123347.jpg" alt="Моја лутка">
+    </div>
+    <div class="tekst-boks">
+        <div class="dete-tekst" id="deteReklo">Притисни дугме и реци нешто...</div>
+        <div id="lutkaOdgovor">Здраво! Ја сам твоја другарица. Шта ћемо данас да се играмо?</div>
+    </div>
+    <button class="dugme-mikrofon" id="btnMic" onclick="pokreniSlusanje()">🎤 Причај са мном</button>
+    
+    <div class="podesavanja" id="poljeZaKljuc">
+        <input type="password" id="apiKey" placeholder="Налепи Gemini API кључ овде">
+        <button onclick="sacuvajKljuc()">Сачувај</button>
+    </div>
+
+    <button class="dugme-zupcanik" onclick="prikaziKljuc()" title="Подешавање кључа">⚙️</button>
+
+    <script>
+        const sacuvaniKljuc = localStorage.getItem('gemini_key') || '';
+        document.getElementById('apiKey').value = sacuvaniKljuc;
+        if (sacuvaniKljuc) {
+            document.getElementById('poljeZaKljuc').style.display = 'none';
+        }
+
+        function sacuvajKljuc() {
+            const unetiKljuc = document.getElementById('apiKey').value.trim();
+            localStorage.setItem('gemini_key', unetiKljuc);
+            if (unetiKljuc) {
+                document.getElementById('poljeZaKljuc').style.display = 'none';
+            }
+            alert('Кључ је сачуван и сакривен!');
+        }
+
+        function prikaziKljuc() {
+            const blok = document.getElementById('poljeZaKljuc');
+            blok.style.display = (blok.style.display === 'none') ? 'block' : 'none';
+        }
+
+        const SISTEMSKO_UPUTSTVO = `Ти си лутка са слике и најбоља си другарица девојчици која учи да прича на српском језику. Причај топло, весело и кратко (највише 2 кратке реченице). Ако дете каже само једну реч (нпр. "лопта", "вода"), похвали је и допуни у реченицу од 2-3 речи да понови (нпр. "Браво! Кажи: Хоћу лопту."). Никада не говори да је погрешила, само весело понови исправно. Увек заврши лаким питањем за игру. Одговарај ИСКЉУЧИВО на српском језику (екавица) и ИСКЉУЧИВО ЋИРИЛИЦОМ, без икаквих објашњења са стране.`;
+
+        let istorija = [];
+        let brziModel = localStorage.getItem('mila_brzi_model') || '';
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'sr-RS';
+            recognition.onstart = () => { document.getElementById('btnMic').classList.add('slusa'); document.getElementById('btnMic').innerText = '👂 Слушам те...'; };
+            recognition.onresult = (e) => {
+                const tekst = e.results[0][0].transcript;
+                document.getElementById('deteReklo').innerText = 'Ти: "' + tekst + '"';
+                posaljiAI(tekst);
+            };
+            recognition.onerror = () => { document.getElementById('deteReklo').innerText = 'Нисам те чула, пробај опет.'; resetuj(); };
+            recognition.onend = () => resetuj();
+        }
+
+        function resetuj() {
+            document.getElementById('btnMic').classList.remove('slusa');
+            document.getElementById('btnMic').innerText = '🎤 Причај са мном';
+        }
+
+        function pokreniSlusanje() {
+            window.speechSynthesis.cancel();
+            const tihiGlas = new SpeechSynthesisUtterance('');
+            window.speechSynthesis.speak(tihiGlas);
+            if (recognition) recognition.start();
+        }
+
+        async function nadjiNajbrziModel(host, apiKey) {
+            if (brziModel) return [brziModel];
+            const res = await fetch('https://' + host + '/v1beta/models?key=' + apiKey);
+            const data = await res.json();
+            if (data.error) throw new Error(data.error.message);
+            
+            const svi = data.models.filter(m => 
+                m.supportedGenerationMethods && 
+                m.supportedGenerationMethods.includes('generateContent') &&
+                !m.name.includes('tts') && !m.name.includes('image') &&
+                !m.name.includes('audio') && !m.name.includes('embedding') &&
+                !m.name.includes('robotics') && !m.name.includes('computer')
+            );
+
+            const lite = svi.filter(m => m.name.includes('lite') && !m.name.includes('preview'));
+            const flash = svi.filter(m => m.name.includes('flash') && !m.name.includes('lite') && !m.name.includes('preview'));
+            const ostali = svi.filter(m => !lite.includes(m) && !flash.includes(m));
+            return [...lite, ...flash, ...ostali].map(m => m.name);
+        }
+
+        async function posaljiAI(tekstDeteta) {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (!apiKey) { 
+                document.getElementById('poljeZaKljuc').style.display = 'block';
+                alert('Унеси и сачувај API кључ на дну!'); 
+                return; 
+            }
+
+            document.getElementById('lutkaOdgovor').innerText = 'Размишљам...';
+            istorija.push({ role: "user", parts: [{ text: tekstDeteta }] });
+            if (istorija.length > 8) istorija = istorija.slice(-8);
+
+            try {
+                const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+                const kandidati = await nadjiNajbrziModel(host, apiKey);
+                let poslednjaGreska = 'Заузет';
+
+                for (let modelName of kandidati) {
+                    const url = 'https://' + host + '/v1beta/' + modelName + ':generateContent?key=' + apiKey;
+                    const telo = {
+                        system_instruction: { parts: [{ text: SISTEMSKO_UPUTSTVO }] },
+                        contents: istorija
+                    };
+                    if (modelName.includes('2.5')) {
+                        telo.generationConfig = { thinkingConfig: { thinkingBudget: 0 } };
+                    }
+
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(telo)
+                    });
+                    const data = await res.json();
+                    
+                    if (data.candidates && data.candidates[0] && data.candidates[0].content) {
+                        brziModel = modelName;
+                        localStorage.setItem('mila_brzi_model', modelName);
+                        const delovi = data.candidates[0].content.parts.filter(p => !p.thought && p.text);
+                        const odgovor = delovi.map(p => p.text).join(' ').trim();
+                        
+                        istorija.push({ role: "model", parts: [{ text: odgovor }] });
+                        document.getElementById('lutkaOdgovor').innerText = odgovor;
+                        izgovori(odgovor);
+                        return;
+                    }
+                    poslednjaGreska = data.error ? data.error.message : 'Заузет';
+                }
+
+                // Ako je zapamćeni model bio zauzet, obriši ga da sledeći put nađe novi
+                brziModel = '';
+                localStorage.removeItem('mila_brzi_model');
+                throw new Error(poslednjaGreska);
+            } catch (err) {
+                istorija.pop();
+                document.getElementById('lutkaOdgovor').innerText = 'Грешка: ' + err.message;
+            }
+        }
+
+        function izgovori(tekst) {
+            window.speechSynthesis.cancel();
+            const govor = new SpeechSynthesisUtterance(tekst);
+            const glasovi = window.speechSynthesis.getVoices();
+            const nasGlas = glasovi.find(v => v.lang.includes('sr')) || 
+                            glasovi.find(v => v.lang.includes('hr')) || 
+                            glasovi.find(v => v.lang.includes('bs'));
+            if (nasGlas) {
+                govor.voice = nasGlas;
+                govor.lang = nasGlas.lang;
+            } else {
