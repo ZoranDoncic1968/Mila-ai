@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moja Drugarica Mila</title>
+    <style>
+        body { font-family: sans-serif; background: linear-gradient(135deg, #ffe6f0 0%, #e6f2ff 100%); margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; min-height: 100vh; text-align: center; }
+        h1 { color: #d63384; font-size: 24px; margin-bottom: 10px; }
+        .lutka-okvir { width: 240px; height: 240px; border-radius: 50%; overflow: hidden; border: 6px solid #ff85a2; box-shadow: 0 8px 20px rgba(0,0,0,0.15); margin: 10px auto; background-color: #fff; }
+        .prica { animation: skakutanje 0.6s infinite alternate; border-color: #4cc9f0; }
+        @keyframes skakutanje { from { transform: scale(1); } to { transform: scale(1.05); } }
+        .lutka-okvir img { width: 100%; height: 100%; object-fit: cover; }
+        .tekst-boks { background: white; border-radius: 20px; padding: 15px; width: 90%; max-width: 400px; min-height: 80px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); margin: 15px 0; font-size: 18px; color: #333; }
+        .dete-tekst { font-size: 14px; color: #777; margin-bottom: 8px; font-style: italic; }
+        .dugme-mikrofon { background-color: #ff4d6d; color: white; border: none; border-radius: 50px; padding: 18px 35px; font-size: 20px; font-weight: bold; cursor: pointer; box-shadow: 0 6px 15px rgba(255, 77, 109, 0.4); }
+        .dugme-mikrofon.slusa { background-color: #2ec4b6; }
+        .podesavanja { margin-top: 25px; font-size: 12px; }
+        input { padding: 8px; border-radius: 8px; border: 1px solid #ccc; width: 220px; }
+    </style>
+</head>
+<body>
+    <h1>🎀 Drugarica Mila 🎀</h1>
+    <div class="lutka-okvir" id="lutkaOkvir">
+        <img src="20261203_123347.jpg" alt="Moja lutka">
+    </div>
+    <div class="tekst-boks">
+        <div class="dete-tekst" id="deteReklo">Pritisni dugme i reci nešto...</div>
+        <div id="lutkaOdgovor">Zdravo! Ja sam tvoja drugarica. Šta ćemo danas da se igramo?</div>
+    </div>
+    <button class="dugme-mikrofon" id="btnMic" onclick="pokreniSlusanje()">🎤 Pričaj sa mnom</button>
+    <div class="podesavanja">
+        <input type="password" id="apiKey" placeholder="Nalepi Gemini API ključ ovde">
+        <button onclick="sacuvajKljuc()">Sačuvaj</button>
+    </div>
+
+    <script>
+        document.getElementById('apiKey').value = localStorage.getItem('gemini_key') || '';
+        function sacuvajKljuc() {
+            localStorage.setItem('gemini_key', document.getElementById('apiKey').value.trim());
+            alert('Ključ je sačuvan!');
+        }
+
+        const SISTEMSKO_UPUTSTVO = `Ti si lutka sa slike i najbolja si drugarica devojčici koja uči da priča na srpskom jeziku. Pričaj toplo, veselo i kratko (najviše 2 kratke rečenice). Ako dete kaže samo jednu reč (npr. "lopta", "voda"), pohvali je i dopuni u rečenicu od 2-3 reči da ponovi (npr. "Bravo! Kaži: Hoću loptu."). Nikada ne govori da je pogrešila, samo veselo ponovi ispravno. Uvek završi lakim pitanjem za igru. Koristi isključivo srpski jezik (ekavica).`;
+
+        let istorija = [];
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        let recognition;
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'sr-RS';
+            recognition.onstart = () => { document.getElementById('btnMic').classList.add('slusa'); document.getElementById('btnMic').innerText = '👂 Slušam te...'; };
+            recognition.onresult = (e) => {
+                const tekst = e.results[0][0].transcript;
+                document.getElementById('deteReklo').innerText = 'Ti: "' + tekst + '"';
+                posaljiAI(tekst);
+            };
+            recognition.onerror = () => { document.getElementById('deteReklo').innerText = 'Nisam te čula, probaj opet.'; resetuj(); };
+            recognition.onend = () => resetuj();
+        }
+
+        function resetuj() {
+            document.getElementById('btnMic').classList.remove('slusa');
+            document.getElementById('btnMic').innerText = '🎤 Pričaj sa mnom';
+        }
+
+        function pokreniSlusanje() {
+            window.speechSynthesis.cancel();
+            if (recognition) recognition.start();
+        }
+
+        async function posaljiAI(tekstDeteta) {
+            const apiKey = document.getElementById('apiKey').value.trim();
+            if (!apiKey) { alert('Unesi i sačuvaj API ključ na dnu!'); return; }
+
+            document.getElementById('lutkaOdgovor').innerText = 'Razmišljam...';
+            istorija.push({ role: "user", parts: [{ text: tekstDeteta }] });
+
+            const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+            const modeli = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+            let poslednjaGreska = '';
+
+            for (let model of modeli) {
+                try {
+                    const url = 'https://' + host + '/v1beta/models/' + model + ':generateContent?key=' + apiKey;
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            system_instruction: { parts: [{ text: SISTEMSKO_UPUTSTVO }] },
+                            contents: istorija
+                        })
+                    });
+                    const data = await res.json();
+                    if (data.candidates && data.candidates[0]) {
+                        const odgovor = data.candidates[0].content.parts[0].text;
+                        istorija.push({ role: "model", parts: [{ text: odgovor }] });
+                        document.getElementById('lutkaOdgovor').innerText = odgovor;
+                        izgovori(odgovor);
+                        return;
+                    }
+                    poslednjaGreska = data.error ? data.error.message : 'Nepoznat odgovor';
+                } catch (err) {
+                    poslednjaGreska = err.message;
+                }
+            }
+
+            istorija.pop();
+            document.getElementById('lutkaOdgovor').innerText = 'Problem sa ključem: ' + poslednjaGreska;
+        }
+
+        function izgovori(tekst) {
+            const govor = new SpeechSynthesisUtterance(tekst);
+            govor.lang = 'sr-RS';
+            govor.pitch = 1.2;
+            govor.rate = 0.95;
+            const okvir = document.getElementById('lutkaOkvir');
+            govor.onstart = () => okvir.classList.add('prica');
+            govor.onend = () => okvir.classList.remove('prica');
+            window.speechSynthesis.speak(govor);
+        }
+    </script>
+</body>
+</html>
+ 
